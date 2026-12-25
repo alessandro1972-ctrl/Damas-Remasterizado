@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Damas Pro - Brasileiras, Espanholas e Russas</title>
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+* {
+box-sizing: border-box;
+user-select: none;
+-webkit-tap-highlight-color: transparent;
+}
+body {
+font-family: 'Inter', sans-serif;
+background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
+color: #f8fafc;
+min-height: 100vh;
+margin: 0;
+overflow-x: hidden;
+}
+.board-container {
+width: 100%;
+max-width: 560px;
+aspect-ratio: var(--board-aspect, 1 / 1);
+box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 0 8px #334155, 0 0 0 12px #1e293b;
+border-radius: 12px;
+overflow: hidden;
+display: grid;
+grid-template-columns: repeat(8, 1fr);
+grid-template-rows: repeat(8, 1fr);
+position: relative;
+}
+.square {
+width: 100%;
+height: 100%;
+position: relative;
+display: flex;
+align-items: center;
+justify-content: center;
+transition: background-color 0.2s;
+}
+.square.light { background-color: #e2e8f0; }
+.square.dark { background-color: #475569; }
+.square.blocked-cell {
+background: repeating-linear-gradient(45deg, #0f172a, #0f172a 6px, #1e293b 6px, #1e293b 12px) !important;
+opacity: 0.9;
+}
+.square.pillar-cell {
+background: radial-gradient(circle at 35% 35%, #64748b, #1e293b 80%) !important;
+box-shadow: inset 0 0 0 2px #94a3b8, inset 0 8px 14px rgba(0,0,0,0.65);
+}
+.square.pillar-cell::after {
+content: '⛰';
+font-size: 1.15rem;
+opacity: 0.85;
+pointer-events: none;
+}
+.square.reactor-cell {
+box-shadow: inset 0 0 0 2px rgba(251, 146, 60, 0.85), inset 0 0 14px rgba(249, 115, 22, 0.45);
+}
+.square.throne-cell {
+box-shadow: inset 0 0 0 2px rgba(250, 204, 21, 0.95), inset 0 0 16px rgba(234, 179, 8, 0.45);
+}
+.square.hex-cell {
+border-radius: 26%;
+transform: scale(0.92);
+}
+.square.dark.highlight-last {
+background-color: #64748b;
+box-shadow: inset 0 0 0 2px #fbbf24;
+}
+.square.selected { background-color: #0284c7 !important; }
+.move-dot {
+width: 32%;
+height: 32%;
+border-radius: 50%;
+background: rgba(56, 189, 248, 0.85);
+box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+cursor: pointer;
+animation: pulse 1.5s infinite;
+}
+.capture-ring {
+width: 82%;
+height: 82%;
+border-radius: 50%;
+border: 4px solid #f43f5e;
+box-shadow: 0 0 12px rgba(244, 63, 94, 0.7);
+position: absolute;
+pointer-events: none;
+animation: pulse-ring 1.2s infinite;
+}
+@keyframes pulse {
+0%, 100% { transform: scale(1); opacity: 0.9; }
+50% { transform: scale(1.2); opacity: 0.6; }
+}
+@keyframes pulse-ring {
+0%, 100% { transform: scale(0.95); opacity: 0.9; }
+50% { transform: scale(1.03); opacity: 0.5; }
+}
+.piece {
+width: 80%;
+height: 80%;
+border-radius: 50%;
+cursor: pointer;
+position: relative;
+transition: transform 0.15s ease, box-shadow 0.15s ease;
+display: flex;
+align-items: center;
+justify-content: center;
+z-index: 10;
+}
+.piece:active { transform: scale(0.94); }
+.piece.white {
+background: radial-gradient(circle at 30% 30%, #ffffff, #cbd5e1 70%, #94a3b8);
+box-shadow: 0 5px 0 #64748b, 0 8px 14px rgba(0, 0, 0, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.9);
+border: 2px solid #f1f5f9;
+}
+.piece.black {
+background: radial-gradient(circle at 30% 30%, #334155, #0f172a 75%, #020617);
+box-shadow: 0 5px 0 #020617, 0 8px 14px rgba(0, 0, 0, 0.6), inset 0 2px 4px rgba(255, 255, 255, 0.2);
+border: 2px solid #475569;
+}
+.piece::after {
+content: '';
+position: absolute;
+width: 68%;
+height: 68%;
+border-radius: 50%;
+border: 2px dashed rgba(255, 255, 255, 0.22);
+pointer-events: none;
+}
+.piece.white::after { border-color: rgba(15, 23, 42, 0.22); }
+.piece.king .crown-icon {
+width: 55%;
+height: 55%;
+fill: #fbbf24;
+filter: drop-shadow(0 2px 2px rgba(0,0,0,0.6));
+z-index: 12;
+}
+.piece.knight-queen .knight-icon {
+width: 60%;
+height: 60%;
+fill: #34d399;
+filter: drop-shadow(0 2px 3px rgba(0,0,0,0.7));
+z-index: 12;
+}
+.piece.knight-queen {
+background: radial-gradient(circle at 30% 30%, #6ee7b7, #059669 70%, #064e3b);
+box-shadow: 0 5px 0 #022c22, 0 0 12px rgba(52, 211, 153, 0.65), inset 0 2px 4px rgba(255, 255, 255, 0.6);
+border: 2px solid #a7f3d0;
+}
+.piece.king.huevo-queen {
+background: radial-gradient(circle at 30% 30%, #f0abfc, #9333ea 70%, #581c87);
+box-shadow: 0 5px 0 #3b0764, 0 0 14px rgba(192, 132, 252, 0.8), inset 0 2px 4px rgba(255, 255, 255, 0.8);
+border: 2px solid #e9d5ff;
+}
+.piece.king.huevo-queen.white {
+background: radial-gradient(circle at 30% 30%, #e0f2fe, #38bdf8 70%, #0284c7);
+box-shadow: 0 5px 0 #0369a1, 0 0 14px rgba(56, 189, 248, 0.9), inset 0 2px 4px rgba(255, 255, 255, 0.95);
+border: 2px solid #f0f9ff;
+}
+.piece.king.huevo-queen .crystal-icon {
+width: 62%;
+height: 62%;
+filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.9));
+z-index: 12;
+animation: crystal-glow 2s infinite alternate;
+}
+@keyframes crystal-glow {
+0% { transform: scale(0.95); filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.7)); }
+100% { transform: scale(1.06); filter: drop-shadow(0 0 8px rgba(255, 255, 255, 1)); }
+}
+.square.blast-zone { animation: blast-flash 0.65s ease-out; }
+@keyframes blast-flash {
+0% { background-color: #fb7185; box-shadow: inset 0 0 24px rgba(251, 113, 133, 0.95); }
+50% { background-color: #f97316; box-shadow: inset 0 0 18px rgba(251, 146, 60, 0.85); }
+100% { background-color: #475569; box-shadow: none; }
+}
+.piece.ejected {
+position: fixed !important;
+width: var(--piece-size, 48px) !important;
+height: var(--piece-size, 48px) !important;
+pointer-events: none !important;
+z-index: 90 !important;
+margin: 0 !important;
+animation: piece-eject 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes piece-eject {
+0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+35% { transform: translate(calc(var(--eject-x, 180px) * 0.45), calc(var(--eject-y, -140px) * 0.65)) scale(1.22) rotate(calc(var(--eject-rot, 240deg) * 0.4)); opacity: 1; }
+100% { transform: translate(var(--eject-x, 260px), var(--eject-y, 220px)) scale(0.35) rotate(var(--eject-rot, 540deg)); opacity: 0; }
+}
+.piece.must-capture { box-shadow: 0 0 0 3px #f59e0b, 0 5px 0 #64748b, 0 8px 14px rgba(0,0,0,0.5); }
+.game-btn {
+background: linear-gradient(145deg, #334155, #1e293b);
+border: 1px solid #475569;
+box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+transition: all 0.2s;
+}
+.game-btn:hover { background: linear-gradient(145deg, #475569, #334155); transform: translateY(-1px); }
+.game-btn:active { transform: translateY(1px); }
+.modal-backdrop { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(6px); }
+@keyframes trophy-bounce {
+0%, 100% { transform: translateY(0) scale(1); }
+50% { transform: translateY(-8px) scale(1.08); }
+}
+@keyframes trophy-pop {
+0% { transform: scale(0.35) rotate(-18deg); opacity: 0; }
+65% { transform: scale(1.22) rotate(8deg); opacity: 1; }
+100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.trophy-anim {
+animation: trophy-pop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both, trophy-bounce 1.4s ease-in-out 0.55s infinite;
+}
+</style>
+</head>
+<body class="flex flex-col items-center justify-between p-3 sm:p-6">
+<header class="w-full max-w-[560px] flex flex-col gap-3 mb-3">
+<div class="flex items-center justify-between">
+<div>
+<h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
+<span>♟️</span> Damas <span class="text-sky-400">Pro</span>
+</h1>
+<p id="variant-subtitle" class="text-xs text-slate-400">Damas Brasileiras (8×8) • Lei da Maioria</p>
+</div>
+<div class="flex items-center gap-1.5 flex-nowrap shrink-0">
+<button onclick="openRulesModal()" class="game-btn shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-200">Regras</button>
+<button id="undo-btn" onclick="undoTurn()" disabled class="game-btn shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-300 border-amber-500/40 disabled:opacity-40 disabled:pointer-events-none">Desfazer</button>
+<button onclick="resetGame()" class="game-btn shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-sky-600 border-sky-400">Reiniciar</button>
+</div>
+</div>
+
+<div class="grid grid-cols-3 gap-2 bg-slate-800/70 p-2 rounded-xl border border-slate-700">
+<div class="flex flex-col gap-1">
+<label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Modalidade</label>
+<select id="variant-select" onchange="changeVariant(this.value)" class="bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-lg p-2 border border-slate-600 outline-none focus:border-sky-400">
+<option value="brazilian" selected>🇧🇷 Brasileiras (8×8)</option>
+<option value="spanish">🇪🇸 Espanholas (8×8)</option>
+<option value="russian">🇷🇺 Russas (8×8)</option>
+<option value="english">🏴󠁧󠁢󠁥󠁮󠁧󠁿 Inglesas (8×8)</option>
+<option value="huevo">🥚 Huevo (8×8)</option>
+<option value="international">🌍 Internacional (10×10)</option>
+<option value="canadian">🇨🇦 Canadense (12×12)</option>
+<option value="frisian">🇳🇱 Frísia (10×10)</option>
+<option value="turkish">🇹🇷 Turca (8×8)</option>
+<option value="mini6">⚡ Mini Damas (6×6)</option>
+<option value="dama_diagonal">🌀 Dama Diagonal (8×8)</option>
+<option value="crossfire">⚔️ Cruz de Fogo (10×10)</option>
+<option value="grand14">🏰 Grande Damas (14×14)</option>
+<option value="royal_arena">👑 Arena Real (10×10)</option>
+<option value="pool">🎱 Pool Checkers (8×8)</option>
+<option value="italian">🇮🇹 Italiana (8×8)</option>
+<option value="czech">🇨🇿 Tcheca (8×8)</option>
+<option value="ghanaian">🇬🇭 Ganesa (8×8)</option>
+<option value="thai">🇹🇭 Tailandesa (8×8)</option>
+<option value="rect_8x10">📐 Retangular (8×10)</option>
+<option value="diamond">💎 Losango (9×9)</option>
+<option value="pillars">⛰️ Pilares (8×8)</option>
+<option value="hex_draughts">⬢ Hex-Damas (8×8)</option>
+<option value="reactor">⚛️ Reator (8×8)</option>
+<option value="throne">👑 Trono Central (8×8)</option>
+<option value="mirror_asym">⚖️ Espelho Assimétrico (8×8)</option>
+<option value="argentinian">🇦🇷 Argentinas (8×8)</option>
+</select>
+</div>
+<div class="flex flex-col gap-1">
+<label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Dificuldade</label>
+<select id="difficulty-select" onchange="changeDifficulty(this.value)" class="bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-lg p-2 border border-slate-600 outline-none focus:border-sky-400">
+<option value="easy">Fácil</option>
+<option value="medium" selected>Médio</option>
+<option value="hard">Difícil</option>
+<option value="international">🌍 Internacional</option>
+<option value="master">👑 Mestre</option>
+<option value="impossible">🔥 Impossível</option>
+</select>
+</div>
+<div class="flex flex-col gap-1">
+<label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Captura</label>
+<select id="capture-mode-select" onchange="changeCaptureMode(this.value)" class="bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-lg p-2 border border-slate-600 outline-none focus:border-sky-400">
+<option value="mandatory" selected>Obrigatória</option>
+<option value="optional">Opcional</option>
+</select>
+</div>
+</div>
+
+<div class="flex items-center justify-between gap-2 bg-slate-800/70 px-3 py-2 rounded-xl border border-slate-700">
+<div class="flex flex-col min-w-0">
+<span class="text-[10px] uppercase tracking-wider text-emerald-400 font-bold">Mod do Tabuleiro</span>
+<span class="text-xs text-slate-300 truncate">Escolha de promoção na última fileira</span>
+</div>
+<select id="mod-select" onchange="changeMod(this.value)" class="bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-lg px-3 py-1.5 border border-slate-600 outline-none focus:border-emerald-400 max-w-[55%] shrink-0">
+<option value="none" selected>Padrão (Sem Mod)</option>
+<option value="promo_choice">✨ Mod Escolha de Promoção</option>
+<option value="turbo_man">⚡ Mod Homem 2 Casas + Multi-Captura</option>
+<option value="atomic_huevo">☢️ Mod Atômico + Rainha de Huevo</option>
+</select>
+</div>
+
+<div class="flex items-center justify-between gap-2 bg-slate-800/70 px-3 py-2 rounded-xl border border-slate-700">
+<div class="flex flex-col min-w-0">
+<span class="text-[10px] uppercase tracking-wider text-sky-400 font-bold">Lei da Maioria</span>
+<span class="text-xs text-slate-300 truncate">Vale em qualquer tabuleiro</span>
+</div>
+<select id="majority-rule-select" onchange="changeMajorityRule(this.value)" class="bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-lg px-3 py-1.5 border border-slate-600 outline-none focus:border-sky-400 max-w-[55%] shrink-0">
+<option value="auto" selected>Automático (Padrão)</option>
+<option value="on">Ativada (Sempre)</option>
+<option value="off">Desativada (Sem Maioria)</option>
+</select>
+</div>
+
+<div class="flex items-center justify-between bg-slate-800/70 px-3 py-2 rounded-xl border border-slate-700">
+<div class="flex items-center gap-2">
+<div class="w-4 h-4 rounded-full bg-slate-100 border border-slate-400 shadow"></div>
+<span class="text-xs sm:text-sm font-semibold">Você: <span id="white-count" class="text-sky-400">12</span></span>
+</div>
+<div id="turn-indicator" class="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40">Sua Vez</div>
+<div class="flex items-center gap-2">
+<span class="text-xs sm:text-sm font-semibold">Bot: <span id="black-count" class="text-rose-400">12</span></span>
+<div class="w-4 h-4 rounded-full bg-slate-900 border border-slate-500 shadow"></div>
+</div>
+</div>
+</header>
+
+<main class="w-full flex flex-col items-center justify-center my-1">
+<div id="board" class="board-container"></div>
+</main>
+
+<footer class="w-full max-w-[560px] mt-3 flex flex-col gap-2">
+<div id="status-bar" class="text-center text-xs sm:text-sm text-slate-300 bg-slate-800/60 py-2 px-3 rounded-lg border border-slate-700/60">
+Toque em uma peça branca para começar.
+</div>
+<div class="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-400">
+<button id="sound-toggle" onclick="toggleSound()" class="hover:text-white transition">🔊 Som: Ligado</button>
+<span>•</span>
+<span id="draw-counter">Repetição: 1/3</span>
+<span>•</span>
+<span id="bot-time">Tempo Bot: 0ms</span>
+<span>•</span>
+<span id="bot-thinking" class="opacity-0 transition-opacity text-amber-400 font-semibold">🤖 Bot analisando...</span>
+</div>
+</footer>
+
+<div id="gameover-modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center z-50 p-4">
+<div class="bg-slate-800 border border-slate-600 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl">
+<div id="winner-icon" class="text-5xl mb-3 trophy-anim">🏆</div>
+<h2 id="winner-title" class="text-2xl font-extrabold text-white mb-1">Fim de Jogo</h2>
+<p id="winner-desc" class="text-sm text-slate-300 mb-5">Partida encerrada.</p>
+<button onclick="resetGame()" class="w-full py-3 rounded-xl font-bold text-white bg-sky-600 hover:bg-sky-500 transition">Jogar Novamente</button>
+</div>
+</div>
+
+<div id="promotion-modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center z-50 p-4">
+<div class="bg-slate-800 border border-emerald-500/60 rounded-2xl p-5 max-w-sm w-full text-center shadow-2xl">
+<h2 class="text-lg font-extrabold text-white mb-1">Escolha a Promoção</h2>
+<p class="text-xs text-slate-300 mb-4">Seu homem chegou ao fim! Como ele deve evoluir?</p>
+<div class="grid grid-cols-3 gap-2.5">
+<button onclick="selectPromotion('king')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-slate-900 hover:bg-sky-950 border border-slate-600 hover:border-sky-400 transition">
+<span class="text-2xl">👑</span>
+<span class="text-xs font-bold text-white">Dama</span>
+<span class="text-[10px] text-slate-400 leading-tight">Diagonal (Bispo)</span>
+</button>
+<button onclick="selectPromotion('huevo')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-slate-900 hover:bg-purple-950 border border-slate-600 hover:border-purple-400 transition">
+<span class="text-2xl">💎</span>
+<span class="text-xs font-bold text-white">Huevo</span>
+<span class="text-[10px] text-slate-400 leading-tight">3 casas • Livre</span>
+</button>
+<button onclick="selectPromotion('knight')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-slate-900 hover:bg-emerald-950 border border-slate-600 hover:border-emerald-400 transition">
+<span class="text-2xl">🐴</span>
+<span class="text-xs font-bold text-white">Cavalo</span>
+<span class="text-[10px] text-slate-400 leading-tight">Vertical / Cruz</span>
+</button>
+</div>
+</div>
+</div>
+
+<div id="rules-modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center z-50 p-4">
+<div class="bg-slate-800 border border-slate-600 rounded-2xl max-w-md w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+<div class="flex justify-between items-center p-5 pb-3 border-b border-slate-700/80 shrink-0">
+<h2 class="text-lg font-bold text-white">Regras Completas das Modalidades</h2>
+<button onclick="closeRulesModal()" aria-label="Fechar regras" class="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-700/70 hover:bg-rose-600 text-slate-200 hover:text-white text-xl font-bold transition">×</button>
+</div>
+<div class="p-5 space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed overflow-y-auto flex-1">
+<div class="p-3 bg-slate-900/60 rounded-lg border border-slate-700">
+<h3 class="font-bold text-sky-400 mb-1">⚖️ Regras de Empate (Todos os Tabuleiros)</h3>
+<p>Em <strong>qualquer tabuleiro</strong>, o empate ocorre por <strong>repetição de posição</strong> (3×) ou quando restam <strong>apenas 2 damas</strong>.</p>
+</div>
+<div class="p-3 bg-slate-900/60 rounded-lg border border-slate-700">
+<h3 class="font-bold text-sky-400 mb-1">🧠 Dificuldades do Bot</h3>
+<p><strong>Internacional:</strong> 7 normal / 8 em 10×10. <strong>Mestre:</strong> 8 normal / 6 em 10×10. <strong>Impossível:</strong> busca profunda com poda Alfa-Beta.</p>
+</div>
+<div class="p-3 bg-slate-900/60 rounded-lg border border-slate-700">
+<h3 class="font-bold text-emerald-400 mb-1">✨ Mods</h3>
+<p>Escolha de Promoção, Homem 2 Casas + Multi-Captura e Atômico + Rainha de Huevo.</p>
+</div>
+</div>
+<div class="p-4 pt-3 border-t border-slate-700/80 shrink-0">
+<button onclick="closeRulesModal()" class="w-full py-2.5 rounded-xl font-bold text-white bg-slate-700 hover:bg-slate-600 transition">Entendi</button>
+</div>
+</div>
+</div>
+
+<script>
+window.addEventListener('error', (e) => {
+  const el = document.getElementById('status-bar');
+  if (el) el.textContent = 'Erro JS: ' + (e.message || 'falha') + ' (linha ' + (e.lineno || '?') + ')';
+});
+
+let soundEnabled = true;
+let synth = null;
+let audioCtx = null;
+
+function playWebAudioFallback(type) {
+try {
+const Ctx = window.AudioContext || window.webkitAudioContext;
+if (!Ctx) return;
+if (!audioCtx) audioCtx = new Ctx();
+if (audioCtx.state === 'suspended') audioCtx.resume();
+const notes = {
+move: [523.25],
+capture: [659.25, 783.99],
+promote: [523.25, 659.25, 783.99],
+win: [523.25, 659.25, 783.99, 1046.5],
+lose: [220, 174.61, 146.83]
+};
+const freqs = notes[type] || [440];
+const now = audioCtx.currentTime;
+freqs.forEach((f, idx) => {
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.type = 'triangle';
+osc.frequency.setValueAtTime(f, now + idx * 0.06);
+gain.gain.setValueAtTime(0.08, now + idx * 0.06);
+gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.18);
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+osc.start(now + idx * 0.06);
+osc.stop(now + idx * 0.06 + 0.2);
+});
+} catch (_) {}
+}
+
+function initAudio() {
+if (!synth && typeof Tone !== 'undefined') {
+synth = new Tone.PolySynth(Tone.Synth, {
+oscillator: { type: "triangle" },
+envelope: { attack: 0.01, decay: 0.1, sustain: 0.05, release: 0.2 }
+}).toDestination();
+synth.volume.value = -8;
+}
+}
+
+function playSound(type) {
+if (!soundEnabled) return;
+try {
+initAudio();
+if (synth && typeof Tone !== 'undefined') {
+if (Tone.context.state !== 'running') Tone.context.resume();
+if (type === 'move') synth.triggerAttackRelease("C4", "16n");
+else if (type === 'capture') synth.triggerAttackRelease(["E4", "G4"], "16n");
+else if (type === 'promote') synth.triggerAttackRelease(["C5", "E5", "G5"], "8n");
+else if (type === 'win') synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "4n");
+else if (type === 'lose') synth.triggerAttackRelease(["A3", "F3", "D3"], "4n");
+return;
+}
+} catch (_) {}
+playWebAudioFallback(type);
+}
+
+function toggleSound() {
+soundEnabled = !soundEnabled;
+document.getElementById('sound-toggle').textContent = soundEnabled ? '🔊 Som: Ligado' : '🔇 Som: Desligado';
+}
+
+const REPETITION_DRAW_LIMIT = 3;
+let boardSize = 8, boardCols = 8;
+let blockedCells = new Set(), pillarCells = new Set(), reactorCells = new Set(), throneCells = new Set();
+let board = [], currentTurn = 1;
+let variant = 'brazilian', difficulty = 'medium', captureMode = 'mandatory', majorityRuleMode = 'auto', boardMod = 'none';
+let pieceTypes = {}, pendingPromotion = null, blastCells = [], ejectedPieces = [];
+let selectedPiece = null, validMovesForSelected = [], allLegalMoves = [], lastMove = null;
+let isGameOver = false, botBusy = false;
+let positionHistory = {}, movesWithoutProgress = 0, moveSnapshots = [];
+
+const VARIANT_INFO = {
+brazilian: "Damas Brasileiras (8×8) • Lei da Maioria",
+spanish: "Damas Espanholas (8×8) • Peão captura só p/ frente",
+russian: "Damas Russas (8×8) • Promoção no meio da captura",
+english: "Damas Inglesas (8×8) • Dama anda 1 casa • Sem maioria",
+huevo: "Damas Huevo (8×8) • Rainha anda 3 casas • Capturou venceu",
+international: "Damas Internacionais (10×10) • Lei da Maioria",
+canadian: "Damas Canadenses (12×12) • Lei da Maioria",
+frisian: "Damas Frísias (10×10) • 8 direções",
+turkish: "Damas Turcas (8×8) • Movimento em cruz",
+mini6: "Mini Damas (6×6)",
+dama_diagonal: "Dama Diagonal (8×8)",
+crossfire: "Cruz de Fogo (10×10)",
+grand14: "Grande Damas (14×14)",
+royal_arena: "Arena Real (10×10)",
+pool: "Pool Checkers (8×8)",
+italian: "Damas Italianas (8×8)",
+czech: "Damas Tchecas (8×8)",
+ghanaian: "Damas Ganesas (8×8)",
+thai: "Damas Tailandesas (8×8)",
+rect_8x10: "Retangular (8×10)",
+diamond: "Losango (9×9)",
+pillars: "Pilares (8×8)",
+hex_draughts: "Hex-Damas (8×8)",
+reactor: "Reator (8×8)",
+throne: "Trono Central (8×8)",
+mirror_asym: "Espelho Assimétrico (8×8)",
+argentinian: "Damas Argentinas (8×8)"
+};
+
+function getBoardDimsForVariant(v) {
+if (v === 'mini6') return { rows: 6, cols: 6 };
+if (v === 'international' || v === 'frisian' || v === 'crossfire' || v === 'royal_arena') return { rows: 10, cols: 10 };
+if (v === 'canadian') return { rows: 12, cols: 12 };
+if (v === 'grand14') return { rows: 14, cols: 14 };
+if (v === 'rect_8x10') return { rows: 8, cols: 10 };
+if (v === 'diamond') return { rows: 9, cols: 9 };
+return { rows: 8, cols: 8 };
+}
+
+function configureSpecialZones() {
+blockedCells = new Set(); pillarCells = new Set(); reactorCells = new Set(); throneCells = new Set();
+if (variant === 'diamond') {
+const center = Math.floor(boardSize / 2);
+for (let r = 0; r < boardSize; r++) for (let c = 0; c < boardCols; c++) {
+if (Math.abs(r - center) + Math.abs(c - center) > center + 1) blockedCells.add(`${r},${c}`);
+}
+} else if (variant === 'pillars') ['3,3','3,4','4,3','4,4'].forEach(k => pillarCells.add(k));
+else if (variant === 'reactor') ['3,3','3,4','4,3','4,4'].forEach(k => reactorCells.add(k));
+else if (variant === 'throne') ['3,3','3,4','4,3','4,4'].forEach(k => throneCells.add(k));
+}
+
+function isBlocked(r, c) { return blockedCells.has(`${r},${c}`) || pillarCells.has(`${r},${c}`); }
+function inBounds(r, c) { return r >= 0 && r < boardSize && c >= 0 && c < boardCols; }
+function cloneBoard(b) { return b.map(row => row.slice()); }
+function isKing(pieceVal) { return Math.abs(pieceVal) === 2; }
+function getPromotionRow(player) { return player === 1 ? 0 : boardSize - 1; }
+function getPieceType(r, c, pieceVal) {
+if (!isKing(pieceVal)) return 'man';
+return pieceTypes[`${r},${c}`] || (variant === 'huevo' || variant === 'royal_arena' ? 'huevo' : 'king');
+}
+
+function getPositionKey() {
+return `${currentTurn}#${board.map(row => row.join(',')).join('|')}`;
+}
+
+function recordCurrentPosition() {
+const key = getPositionKey();
+positionHistory[key] = (positionHistory[key] || 0) + 1;
+return positionHistory[key];
+}
+
+function isTwoKingsEndgame() {
+let whiteKings = 0, blackKings = 0, totalPieces = 0;
+for (let r = 0; r < boardSize; r++) for (let c = 0; c < boardCols; c++) {
+const p = board[r][c];
+if (!p) continue;
+totalPieces++;
+if (p === 2) whiteKings++;
+else if (p === -2) blackKings++;
+}
+return totalPieces === 2 && whiteKings === 1 && blackKings === 1;
+}
+
+function spawnAtomicHuevoQueens() {
+const mid = Math.floor(boardCols / 2);
+const botCol = (boardSize - 2 + mid) % 2 === 1 ? mid : Math.min(boardCols - 1, mid + 1);
+const whiteCol = (1 + mid) % 2 === 1 ? mid : Math.max(0, mid - 1);
+if (!isBlocked(boardSize - 2, whiteCol)) { board[boardSize - 2][whiteCol] = 2; pieceTypes[`${boardSize - 2},${whiteCol}`] = 'huevo'; }
+if (!isBlocked(1, botCol)) { board[1][botCol] = -2; pieceTypes[`1,${botCol}`] = 'huevo'; }
+}
+
+function initBoard() {
+const dims = getBoardDimsForVariant(variant);
+boardSize = dims.rows; boardCols = dims.cols;
+configureSpecialZones();
+board = Array.from({ length: boardSize }, () => Array(boardCols).fill(0));
+pieceTypes = {}; pendingPromotion = null; blastCells = []; ejectedPieces = [];
+document.getElementById('promotion-modal').classList.add('hidden');
+document.getElementById('promotion-modal').classList.remove('flex');
+
+const fillRows = boardSize === 14 ? 6 : (boardSize === 12 ? 5 : (boardSize === 10 ? 4 : (boardSize === 6 ? 2 : 3)));
+for (let r = 0; r < boardSize; r++) for (let c = 0; c < boardCols; c++) {
+if (isBlocked(r, c)) continue;
+if (variant === 'turkish') {
+if (r === 1 || r === 2) board[r][c] = -1;
+else if (r === boardSize - 2 || r === boardSize - 3) board[r][c] = 1;
+} else if ((r + c) % 2 === 1) {
+if (r < fillRows) board[r][c] = -1;
+else if (r >= boardSize - fillRows) board[r][c] = 1;
+}
+}
+
+if (variant === 'huevo' && boardSize >= 8 && boardCols >= 8) {
+board[1][2] = -2; board[6][5] = 2; pieceTypes['1,2'] = 'huevo'; pieceTypes['6,5'] = 'huevo';
+} else if (variant === 'royal_arena') {
+const mid = Math.floor(boardCols / 2);
+board[3][Math.max(0, mid - 1)] = -2; board[6][Math.min(boardCols - 1, mid)] = 2;
+pieceTypes[`3,${Math.max(0, mid - 1)}`] = 'huevo'; pieceTypes[`6,${Math.min(boardCols - 1, mid)}`] = 'huevo';
+} else if (variant === 'mirror_asym' && boardSize >= 8 && boardCols >= 8) {
+board[6][3] = 2; pieceTypes['6,3'] = 'huevo';
+}
+if (boardMod === 'atomic_huevo') spawnAtomicHuevoQueens();
+
+currentTurn = 1; selectedPiece = null; validMovesForSelected = []; lastMove = null;
+isGameOver = false; botBusy = false; positionHistory = {}; movesWithoutProgress = 0; moveSnapshots = [];
+document.getElementById('bot-time').textContent = 'Tempo Bot: 0ms';
+document.getElementById('variant-subtitle').textContent = VARIANT_INFO[variant] || 'Damas Pro';
+recordCurrentPosition();
+document.getElementById('gameover-modal').classList.add('hidden');
+document.getElementById('gameover-modal').classList.remove('flex');
+updateLegalMoves(); renderBoard(); updateUI();
+}
+
+function resetGame() { initBoard(); }
+function changeVariant(v) { variant = v; initBoard(); }
+function changeDifficulty(d) { difficulty = d; }
+function changeCaptureMode(m) { captureMode = m; selectedPiece = null; validMovesForSelected = []; updateLegalMoves(); renderBoard(); }
+function changeMajorityRule(m) { majorityRuleMode = m; selectedPiece = null; validMovesForSelected = []; updateLegalMoves(); renderBoard(); }
+function changeMod(m) { boardMod = m; if (m === 'atomic_huevo') initBoard(); else { updateLegalMoves(); renderBoard(); } }
+
+function createSnapshot() {
+return { board: cloneBoard(board), currentTurn, pieceTypes: { ...pieceTypes }, lastMove: lastMove ? { from: { ...lastMove.from }, to: { ...lastMove.to } } : null, isGameOver, positionHistory: { ...positionHistory }, movesWithoutProgress };
+}
+
+function undoTurn() {
+if (botBusy || pendingPromotion || moveSnapshots.length === 0) return;
+let snap = moveSnapshots.pop();
+if (currentTurn === 1 && snap.currentTurn === -1 && moveSnapshots.length > 0) snap = moveSnapshots.pop();
+board = cloneBoard(snap.board); currentTurn = snap.currentTurn; pieceTypes = { ...snap.pieceTypes };
+lastMove = snap.lastMove; isGameOver = snap.isGameOver; positionHistory = { ...snap.positionHistory };
+movesWithoutProgress = snap.movesWithoutProgress || 0; selectedPiece = null; validMovesForSelected = [];
+document.getElementById('gameover-modal').classList.add('hidden');
+document.getElementById('gameover-modal').classList.remove('flex');
+updateLegalMoves(); renderBoard(); updateUI(); playSound('move');
+}
+
+function findCapturesForPiece(b, r, c, player, visited = new Set(), currentCaptures = [], path = null) {
+const results = [];
+const pieceVal = b[r][c];
+if (!pieceVal || pieceVal * player <= 0) return results;
+const currentPath = path || [{ r, c }];
+const king = isKing(pieceVal);
+const pType = getPieceType(r, c, pieceVal);
+const isHuevo = king && (pType === 'huevo' || variant === 'huevo' || variant === 'royal_arena');
+
+let dirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+if (variant === 'turkish') dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+else if (variant === 'frisian' || variant === 'crossfire' || variant === 'hex_draughts') dirs = [[-1, -1], [-1, 1], [1, -1], [1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]];
+
+const reactorBonus = reactorCells.has(`${r},${c}`) ? 1 : 0;
+const maxRay = king ? (variant === 'english' ? 1 : (isHuevo ? 3 + reactorBonus : Math.max(boardSize, boardCols) - 1)) : (boardMod === 'turbo_man' ? 2 : 1);
+
+for (const [dr, dc] of dirs) {
+if (!king && (variant === 'spanish' || variant === 'english' || variant === 'italian')) {
+if (player === 1 && dr > 0) continue;
+if (player === -1 && dr < 0) continue;
+}
+for (let step = 1; step <= maxRay; step++) {
+const tr = r + dr * step, tc = c + dc * step;
+if (!inBounds(tr, tc) || isBlocked(tr, tc)) break;
+const targetVal = b[tr][tc];
+if (targetVal === 0) { if (!king && boardMod !== 'turbo_man') break; continue; }
+if (targetVal * player > 0) break;
+const capKey = `${tr},${tc}`;
+if (visited.has(capKey)) break;
+
+let foundLanding = false;
+for (let lStep = 1; lStep <= maxRay; lStep++) {
+const lr = tr + dr * lStep, lc = tc + dc * lStep;
+if (!inBounds(lr, lc) || isBlocked(lr, lc) || b[lr][lc] !== 0) break;
+foundLanding = true;
+const nextVisited = new Set(visited); nextVisited.add(capKey);
+const nextCaptures = [...currentCaptures, { r: tr, c: tc, val: targetVal }];
+const nextPath = [...currentPath, { r: lr, c: lc }];
+const nextBoard = cloneBoard(b);
+nextBoard[r][c] = 0; nextBoard[tr][tc] = 0;
+let movingVal = pieceVal;
+let promotedMidChain = false;
+if (Math.abs(pieceVal) === 1 && lr === getPromotionRow(player) && (variant === 'russian' || variant === 'dama_diagonal' || variant === 'czech')) {
+movingVal = player * 2; promotedMidChain = true;
+}
+nextBoard[lr][lc] = movingVal;
+const chainMoves = findCapturesForPiece(nextBoard, lr, lc, player, nextVisited, nextCaptures, nextPath);
+if (chainMoves.length > 0) results.push(...chainMoves);
+else results.push({ from: currentPath[0], to: { r: lr, c: lc }, path: nextPath, captures: nextCaptures, promoted: promotedMidChain });
+}
+if (!king && !foundLanding) break;
+break;
+}
+}
+return results;
+}
+
+function findSimpleMovesForPiece(b, r, c, player) {
+const moves = [];
+const pieceVal = b[r][c];
+if (!pieceVal || pieceVal * player <= 0) return moves;
+const king = isKing(pieceVal);
+const pType = getPieceType(r, c, pieceVal);
+const isHuevo = king && (pType === 'huevo' || variant === 'huevo' || variant === 'royal_arena');
+
+let dirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+if (variant === 'turkish') dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+else if (variant === 'frisian' || variant === 'crossfire' || variant === 'hex_draughts') dirs = [[-1, -1], [-1, 1], [1, -1], [1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]];
+
+const reactorBonus = reactorCells.has(`${r},${c}`) ? 1 : 0;
+const maxSteps = king ? (variant === 'english' ? 1 : (isHuevo ? 3 + reactorBonus : Math.max(boardSize, boardCols) - 1)) : (boardMod === 'turbo_man' ? 2 : 1);
+for (const [dr, dc] of dirs) {
+if (!king && ((player === 1 && dr > 0) || (player === -1 && dr < 0))) continue;
+for (let step = 1; step <= maxSteps; step++) {
+const nr = r + dr * step, nc = c + dc * step;
+if (!inBounds(nr, nc) || isBlocked(nr, nc) || b[nr][nc] !== 0) break;
+moves.push({ from: { r, c }, to: { r: nr, c: nc }, path: [{ r, c }, { r: nr, c: nc }], captures: [], promoted: false });
+}
+}
+return moves;
+}
+
+function getAllLegalMoves(b, player) {
+const captures = [], simpleMoves = [];
+for (let r = 0; r < boardSize; r++) for (let c = 0; c < boardCols; c++) {
+if (isBlocked(r, c)) continue;
+const p = b[r][c];
+if (p * player <= 0) continue;
+captures.push(...findCapturesForPiece(b, r, c, player));
+simpleMoves.push(...findSimpleMovesForPiece(b, r, c, player));
+}
+let filtered = captures;
+const defaultMaj = ['brazilian', 'spanish', 'argentinian', 'international', 'canadian', 'crossfire', 'ghanaian'].includes(variant);
+const usesMaj = majorityRuleMode === 'on' ? true : (majorityRuleMode === 'off' ? false : defaultMaj);
+if (usesMaj && captures.length > 0) {
+const maxCaps = Math.max(...captures.map(m => m.captures.length));
+filtered = captures.filter(m => m.captures.length === maxCaps);
+}
+if (captureMode === 'mandatory' && variant !== 'thai' && filtered.length > 0) return filtered;
+return [...filtered, ...simpleMoves];
+}
+
+function updateLegalMoves() { allLegalMoves = getAllLegalMoves(board, currentTurn); }
+
+function applyMoveToBoard(b, move, player) {
+const nextB = cloneBoard(b);
+let movingVal = nextB[move.from.r][move.from.c];
+nextB[move.from.r][move.from.c] = 0;
+for (const cap of move.captures || []) nextB[cap.r][cap.c] = 0;
+if (Math.abs(movingVal) === 1 && (move.to.r === getPromotionRow(player) || move.promoted)) movingVal = player * 2;
+if (variant === 'throne' && throneCells.has(`${move.to.r},${move.to.c}`) && Math.abs(movingVal) === 1) movingVal = player * 2;
+nextB[move.to.r][move.to.c] = movingVal;
+return nextB;
+}
+
+function getAtomicBlastCells(move, nextBoard, currentTypes) {
+if (boardMod !== 'atomic_huevo' || !move?.captures?.length) return [];
+const affected = [];
+const originKey = `${move.to.r},${move.to.c}`;
+const radius = reactorCells.has(originKey) ? 2 : 1;
+for (let dr = -radius; dr <= radius; dr++) for (let dc = -radius; dc <= radius; dc++) {
+const br = move.to.r + dr, bc = move.to.c + dc;
+if (!inBounds(br, bc) || isBlocked(br, bc)) continue;
+const key = `${br},${bc}`;
+if (key === originKey) continue;
+const target = nextBoard[br][bc];
+const isHuevo = isKing(target) && (currentTypes[key] === 'huevo' || variant === 'huevo' || variant === 'royal_arena');
+if (target !== 0 && !isHuevo) affected.push({ r: br, c: bc, val: target });
+}
+return affected;
+}
+
+function spawnEjectedPieces(move, blastList) {
+const boardEl = document.getElementById('board');
+if (!boardEl) return;
+const rect = boardEl.getBoundingClientRect();
+const cellSize = rect.width / boardCols;
+const pieceSize = cellSize * 0.8;
+const targets = [
+...(move?.captures || []).map(cap => ({ r: cap.r, c: cap.c, val: cap.val, isBlast: false })),
+...(blastList || []).map(cell => ({ r: cell.r, c: cell.c, val: cell.val, isBlast: true }))
+];
+if (!targets.length) return;
+const centerR = (boardSize - 1) / 2, centerC = (boardCols - 1) / 2;
+const created = targets.map(t => {
+const startX = rect.left + t.c * cellSize + (cellSize - pieceSize) / 2;
+const startY = rect.top + t.r * cellSize + (cellSize - pieceSize) / 2;
+let dx = t.c - centerC, dy = t.r - centerR;
+const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+const force = t.isBlast ? (320 + Math.random() * 140) : (210 + Math.random() * 110);
+const el = createPieceElement(t.r, t.c, t.val || -1, false);
+el.classList.add('ejected');
+el.style.left = `${startX}px`; el.style.top = `${startY}px`;
+el.style.setProperty('--piece-size', `${pieceSize}px`);
+el.style.setProperty('--eject-x', `${Math.round(dx * force + (Math.random() - 0.5) * 90)}px`);
+el.style.setProperty('--eject-y', `${Math.round(dy * force - 80 + (Math.random() - 0.5) * 90)}px`);
+el.style.setProperty('--eject-rot', `${Math.round((Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 360))}deg`);
+document.body.appendChild(el);
+return el;
+});
+ejectedPieces.push(...created);
+setTimeout(() => { created.forEach(el => el.remove()); ejectedPieces = ejectedPieces.filter(el => !created.includes(el)); }, 660);
+}
+
+function executeMove(move, chosenPromoType = null) {
+const wasCapture = (move.captures || []).length > 0;
+const prevPiece = board[move.from.r][move.from.c];
+const reachesEnd = Math.abs(prevPiece) === 1 && (move.to.r === getPromotionRow(currentTurn) || move.promoted);
+if (boardMod === 'promo_choice' && currentTurn === 1 && reachesEnd && !chosenPromoType) {
+pendingPromotion = { move, player: currentTurn };
+document.getElementById('promotion-modal').classList.remove('hidden');
+document.getElementById('promotion-modal').classList.add('flex');
+return;
+}
+moveSnapshots.push(createSnapshot());
+const preBlastCells = (boardMod === 'atomic_huevo' && wasCapture) ? getAtomicBlastCells(move, board, pieceTypes) : [];
+spawnEjectedPieces(move, preBlastCells);
+board = applyMoveToBoard(board, move, currentTurn);
+if (boardMod === 'atomic_huevo' && wasCapture) {
+blastCells = preBlastCells;
+for (const cell of blastCells) { board[cell.r][cell.c] = 0; delete pieceTypes[`${cell.r},${cell.c}`]; }
+setTimeout(() => { blastCells = []; renderBoard(); }, 650);
+}
+const newPiece = board[move.to.r][move.to.c];
+const didPromote = Math.abs(newPiece) === 2 && Math.abs(prevPiece) === 1;
+const fromKey = `${move.from.r},${move.from.c}`, toKey = `${move.to.r},${move.to.c}`;
+const prevType = pieceTypes[fromKey];
+delete pieceTypes[fromKey];
+for (const cap of move.captures || []) delete pieceTypes[`${cap.r},${cap.c}`];
+if (isKing(newPiece)) {
+pieceTypes[toKey] = chosenPromoType || (variant === 'huevo' || variant === 'royal_arena' ? 'huevo' : (prevType && prevType !== 'man' ? prevType : 'king'));
+}
+lastMove = { from: move.from, to: move.to }; selectedPiece = null; validMovesForSelected = [];
+playSound(didPromote ? 'promote' : (wasCapture ? 'capture' : 'move'));
+
+const capturedQueen = (variant === 'huevo' || variant === 'royal_arena') && (move.captures || []).some(cap => Math.abs(cap.val) === 2);
+if (capturedQueen) { renderBoard(); updateUI(); endGame(currentTurn, true); return; }
+
+currentTurn = -currentTurn;
+const repeatCount = recordCurrentPosition();
+updateLegalMoves(); renderBoard(); updateUI();
+
+if (isTwoKingsEndgame()) { endGame(0, false, true, 'two_kings'); return; }
+if (repeatCount >= REPETITION_DRAW_LIMIT) { endGame(0, false, true, 'repetition'); return; }
+if (allLegalMoves.length === 0) { endGame(-currentTurn); return; }
+
+if (currentTurn === -1 && !isGameOver) {
+botBusy = true;
+document.getElementById('bot-thinking').classList.remove('opacity-0');
+setTimeout(() => {
+const t0 = performance.now();
+makeBotMove();
+const dt = Math.round(performance.now() - t0);
+document.getElementById('bot-time').textContent = `Tempo Bot: ${dt}ms`;
+botBusy = false;
+document.getElementById('bot-thinking').classList.add('opacity-0');
+}, 260);
+}
+}
+
+function selectPromotion(type) {
+if (!pendingPromotion) return;
+const { move } = pendingPromotion; pendingPromotion = null;
+document.getElementById('promotion-modal').classList.add('hidden');
+document.getElementById('promotion-modal').classList.remove('flex');
+executeMove(move, type);
+}
+
+function evaluateBoard(b) {
+let score = 0;
+for (let r = 0; r < boardSize; r++) for (let c = 0; c < boardCols; c++) {
+const p = b[r][c]; if (!p) continue;
+const isBot = p < 0, king = isKing(p);
+let val = king ? (variant === 'huevo' || variant === 'royal_arena' ? 600 : 320) : 100;
+val += (isBot ? r : boardSize - 1 - r) * 4;
+if (throneCells.has(`${r},${c}`)) val += 45;
+score += isBot ? val : -val;
+}
+return score;
+}
+
+function minimax(b, depth, alpha, beta, maximizingPlayer, deadline) {
+const player = maximizingPlayer ? -1 : 1;
+const moves = getAllLegalMoves(b, player);
+if (!moves.length) return maximizingPlayer ? -99999 - depth : 99999 + depth;
+if (depth === 0 || (deadline && performance.now() > deadline)) return evaluateBoard(b);
+if (maximizingPlayer) {
+let best = -Infinity;
+for (const m of moves) {
+const v = minimax(applyMoveToBoard(b, m, player), depth - 1, alpha, beta, false, deadline);
+if (v > best) best = v; alpha = Math.max(alpha, v); if (beta <= alpha) break;
+}
+return best;
+} else {
+let best = Infinity;
+for (const m of moves) {
+const v = minimax(applyMoveToBoard(b, m, player), depth - 1, alpha, beta, true, deadline);
+if (v < best) best = v; beta = Math.min(beta, v); if (beta <= alpha) break;
+}
+return best;
+}
+}
+
+function makeBotMove() {
+if (!allLegalMoves.length) return;
+const is10x10 = boardSize >= 10 || boardCols >= 10 || variant === 'international';
+let depth = 2;
+if (difficulty === 'easy') depth = 1;
+else if (difficulty === 'medium') depth = 2;
+else if (difficulty === 'hard') depth = 4;
+else if (difficulty === 'international') depth = is10x10 ? 8 : 7;
+else if (difficulty === 'master') depth = is10x10 ? 6 : 8;
+else if (difficulty === 'impossible') depth = is10x10 ? 7 : 8;
+
+const deadline = performance.now() + (difficulty === 'impossible' ? 1400 : 950);
+let bestMove = allLegalMoves[0], bestScore = -Infinity;
+for (const m of allLegalMoves) {
+if (performance.now() > deadline && bestMove !== allLegalMoves[0]) break;
+const sc = minimax(applyMoveToBoard(board, m, -1), depth - 1, -Infinity, Infinity, false, deadline);
+if (sc > bestScore) { bestScore = sc; bestMove = m; }
+}
+executeMove(bestMove);
+}
+
+function createPieceElement(r, c, pieceVal, isMandatory) {
+const isWhite = pieceVal > 0, king = isKing(pieceVal);
+const pType = getPieceType(r, c, pieceVal);
+const isHuevoQueen = king && pType === 'huevo', isKnightQueen = king && pType === 'knight';
+const el = document.createElement('div');
+el.className = `piece ${isWhite ? 'white' : 'black'} ${king ? 'king' : ''} ${isHuevoQueen ? 'huevo-queen' : ''} ${isKnightQueen ? 'knight-queen' : ''}`;
+if (isMandatory) el.classList.add('must-capture');
+if (isHuevoQueen) el.innerHTML = `<svg class="crystal-icon" viewBox="0 0 24 24"><path fill="${isWhite ? '#ffffff' : '#f5d0fe'}" d="M12 2L4.5 9.5L12 22L19.5 9.5L12 2Z"/></svg>`;
+else if (isKnightQueen) el.innerHTML = `<svg class="knight-icon" viewBox="0 0 24 24"><path d="M19 22H5v-2h14v2M17.16 8.26A4.96 4.96 0 0 0 14 7c-.83 0-1.6.2-2.28.56L10.5 6l-1.5 2.5L7 7l1 4-3 5h12l-1-4 1.16-3.74Z"/></svg>`;
+else if (king) el.innerHTML = `<svg class="crown-icon" viewBox="0 0 24 24"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5m14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>`;
+return el;
+}
+
+function renderBoard() {
+const boardEl = document.getElementById('board');
+if (!boardEl) return;
+boardEl.style.setProperty('--board-aspect', `${boardCols} / ${boardSize}`);
+boardEl.style.gridTemplateColumns = `repeat(${boardCols}, 1fr)`;
+boardEl.style.gridTemplateRows = `repeat(${boardSize}, 1fr)`;
+boardEl.innerHTML = '';
+
+const mandatory = new Set();
+if (captureMode === 'mandatory' && currentTurn === 1) {
+allLegalMoves.forEach(m => { if (m.captures.length > 0) mandatory.add(`${m.from.r},${m.from.c}`); });
+}
+
+const frag = document.createDocumentFragment();
+for (let r = 0; r < boardSize; r++) for (let c = 0; c < boardCols; c++) {
+const sq = document.createElement('div');
+const key = `${r},${c}`;
+sq.className = `square ${(r + c) % 2 === 1 ? 'dark' : 'light'}`;
+if (blockedCells.has(key)) sq.classList.add('blocked-cell');
+if (pillarCells.has(key)) sq.classList.add('pillar-cell');
+if (reactorCells.has(key)) sq.classList.add('reactor-cell');
+if (throneCells.has(key)) sq.classList.add('throne-cell');
+if (variant === 'hex_draughts') sq.classList.add('hex-cell');
+if (lastMove && ((lastMove.from.r === r && lastMove.from.c === c) || (lastMove.to.r === r && lastMove.to.c === c))) sq.classList.add('highlight-last');
+if (selectedPiece && selectedPiece.r === r && selectedPiece.c === c) sq.classList.add('selected');
+if (blastCells.some(cell => cell.r === r && cell.c === c)) sq.classList.add('blast-zone');
+
+const p = board[r][c];
+if (p !== 0) sq.appendChild(createPieceElement(r, c, p, mandatory.has(key)));
+
+const matching = validMovesForSelected.filter(m => m.to.r === r && m.to.c === c);
+if (matching.length > 0) {
+const dot = document.createElement('div'); dot.className = 'move-dot'; sq.appendChild(dot);
+if (matching[0].captures.length > 0) { const ring = document.createElement('div'); ring.className = 'capture-ring'; sq.appendChild(ring); }
+}
+sq.addEventListener('click', () => handleSquareClick(r, c));
+frag.appendChild(sq);
+}
+boardEl.appendChild(frag);
+}
+
+function updateUI() {
+let w = 0, b = 0;
+for (let r = 0; r < boardSize; r++) for (let c = 0; c < boardCols; c++) {
+if (board[r][c] > 0) w++; else if (board[r][c] < 0) b++;
+}
+document.getElementById('white-count').textContent = w;
+document.getElementById('black-count').textContent = b;
+document.getElementById('draw-counter').textContent = `Repetição: ${positionHistory[getPositionKey()] || 1}/${REPETITION_DRAW_LIMIT}`;
+const turnEl = document.getElementById('turn-indicator');
+turnEl.textContent = currentTurn === 1 ? 'Sua Vez' : 'Vez do Bot';
+turnEl.className = currentTurn === 1
+? 'px-3 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40'
+: 'px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+document.getElementById('undo-btn').disabled = !!(pendingPromotion || moveSnapshots.length === 0);
+}
+
+function endGame(winner, queenCaptured = false, isDraw = false, drawReason = 'repetition') {
+isGameOver = true;
+const modal = document.getElementById('gameover-modal');
+const icon = document.getElementById('winner-icon'), title = document.getElementById('winner-title'), desc = document.getElementById('winner-desc');
+if (isDraw || winner === 0) {
+icon.textContent = '🤝'; title.textContent = 'Empate!';
+desc.textContent = drawReason === 'two_kings' ? 'Sobraram apenas 2 damas.' : 'Repetição de posição (3×).';
+playSound('move');
+} else if (winner === 1) {
+icon.textContent = '🏆'; title.textContent = 'Você Venceu!';
+desc.textContent = queenCaptured ? 'Você capturou a Rainha preta!' : 'Excelente partida!';
+playSound('win');
+} else {
+icon.textContent = '🤖'; title.textContent = 'O Bot Venceu!';
+desc.textContent = queenCaptured ? 'O bot capturou a sua Rainha!' : 'Tente novamente ou ajuste a dificuldade.';
+playSound('lose');
+}
+modal.classList.remove('hidden'); modal.classList.add('flex');
+}
+
+function openRulesModal() { document.getElementById('rules-modal').classList.remove('hidden'); document.getElementById('rules-modal').classList.add('flex'); }
+function closeRulesModal() { document.getElementById('rules-modal').classList.add('hidden'); document.getElementById('rules-modal').classList.remove('flex'); }
+
+function handleSquareClick(r, c) {
+if (isGameOver || botBusy || pendingPromotion || currentTurn !== 1 || isBlocked(r, c)) return;
+if (selectedPiece) {
+const chosen = validMovesForSelected.find(m => m.to.r === r && m.to.c === c);
+if (chosen) { executeMove(chosen); return; }
+}
+if (board[r][c] > 0) {
+selectedPiece = { r, c };
+validMovesForSelected = allLegalMoves.filter(m => m.from.r === r && m.from.c === c);
+} else { selectedPiece = null; validMovesForSelected = []; }
+renderBoard();
+}
+
+function safeStartGame() {
+try {
+if (!board.length) initBoard();
+else renderBoard();
+} catch (err) {
+const statusEl = document.getElementById('status-bar');
+if (statusEl) statusEl.textContent = `Erro ao iniciar tabuleiro: ${err?.message || err}`;
+console.error(err);
+}
+}
+
+const BoardGuard = {
+init() {
+const mainEl = document.querySelector('main');
+if (!mainEl) return;
+const check = () => {
+const boardEl = document.getElementById('board');
+if (boardEl && boardEl.children.length === 0 && board.length > 0 && !isGameOver) {
+renderBoard();
+}
+};
+const observer = new MutationObserver(check);
+observer.observe(mainEl, { childList: true, subtree: true });
+setTimeout(check, 600);
+}
+};
+
+if (document.readyState === 'loading') {
+document.addEventListener('DOMContentLoaded', () => { safeStartGame(); BoardGuard.init(); });
+} else {
+safeStartGame();
+BoardGuard.init();
+}
+window.addEventListener('load', safeStartGame);
+</script>
+</body>
+</html>
