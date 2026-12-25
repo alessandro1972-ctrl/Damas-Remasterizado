@@ -267,6 +267,9 @@ animation: trophy-pop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both, trophy-bounce 1
 <option value="throne">👑 Trono Central (8×8)</option>
 <option value="mirror_asym">⚖️ Espelho Assimétrico (8×8)</option>
 <option value="argentinian">🇦🇷 Argentinas (8×8)</option>
+<option value="tanzanian">🇹🇿 Damas da Tanzânia (8×8)</option>
+<option value="south_african">🇿🇦 Damas Sul-Africanas (8×8)</option>
+<option value="ethiopian">🇪🇹 Damas Etíopes (8×8)</option>
 </select>
 </div>
 <div class="flex flex-col gap-1">
@@ -514,7 +517,10 @@ hex_draughts: "Hex-Damas (8×8)",
 reactor: "Reator (8×8)",
 throne: "Trono Central (8×8)",
 mirror_asym: "Espelho Assimétrico (8×8)",
-argentinian: "Damas Argentinas (8×8)"
+argentinian: "Damas Argentinas (8×8)",
+tanzanian: "Damas da Tanzânia (8×8) • Captura em cadeia & Dama voadora",
+south_african: "Damas Sul-Africanas (8×8) • Lei da Maioria",
+ethiopian: "Damas Etíopes (8×8) • Captura obrigatória"
 };
 
 function getBoardDimsForVariant(v) {
@@ -686,7 +692,7 @@ const nextBoard = cloneBoard(b);
 nextBoard[r][c] = 0; nextBoard[tr][tc] = 0;
 let movingVal = pieceVal;
 let promotedMidChain = false;
-if (Math.abs(pieceVal) === 1 && lr === getPromotionRow(player) && (variant === 'russian' || variant === 'dama_diagonal' || variant === 'czech')) {
+if (Math.abs(pieceVal) === 1 && lr === getPromotionRow(player) && (variant === 'russian' || variant === 'dama_diagonal' || variant === 'czech' || variant === 'tanzanian' || variant === 'ethiopian')) {
 movingVal = player * 2; promotedMidChain = true;
 }
 nextBoard[lr][lc] = movingVal;
@@ -736,7 +742,7 @@ captures.push(...findCapturesForPiece(b, r, c, player));
 simpleMoves.push(...findSimpleMovesForPiece(b, r, c, player));
 }
 let filtered = captures;
-const defaultMaj = ['brazilian', 'spanish', 'argentinian', 'international', 'canadian', 'crossfire', 'ghanaian'].includes(variant);
+const defaultMaj = ['brazilian', 'spanish', 'argentinian', 'south_african', 'international', 'canadian', 'crossfire', 'ghanaian'].includes(variant);
 const usesMaj = majorityRuleMode === 'on' ? true : (majorityRuleMode === 'off' ? false : defaultMaj);
 if (usesMaj && captures.length > 0) {
 const maxCaps = Math.max(...captures.map(m => m.captures.length));
